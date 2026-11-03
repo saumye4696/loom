@@ -90,27 +90,35 @@ class LoomCard extends ConsumerWidget {
     BuildContext context,
     LoomsNotifier notifier,
     _LoomAction action,
-  ) async {
-    switch (action) {
-      case _LoomAction.rename:
-        final name = await showLoomNameDialog(context, initialName: loom.name);
-        if (name != null) await notifier.rename(loom.id, name);
-      case _LoomAction.reset:
-        final confirmed = await _confirm(
-          context,
-          title: "Reset '${loom.name}' to 0:00:00?",
-          action: 'Reset',
-        );
-        if (confirmed) await notifier.reset(loom.id);
-      case _LoomAction.delete:
-        final confirmed = await _confirm(
-          context,
-          title: "Delete '${loom.name}'?",
-          message: 'Its tracked time will be lost.',
-          action: 'Delete',
-        );
-        if (confirmed) await notifier.delete(loom.id);
-    }
+  ) =>
+      switch (action) {
+        _LoomAction.rename => _rename(context, notifier),
+        _LoomAction.reset => _reset(context, notifier),
+        _LoomAction.delete => _delete(context, notifier),
+      };
+
+  Future<void> _rename(BuildContext context, LoomsNotifier notifier) async {
+    final name = await showLoomNameDialog(context, initialName: loom.name);
+    if (name != null) await notifier.rename(loom.id, name);
+  }
+
+  Future<void> _reset(BuildContext context, LoomsNotifier notifier) async {
+    final confirmed = await _confirm(
+      context,
+      title: "Reset '${loom.name}' to 0:00:00?",
+      action: 'Reset',
+    );
+    if (confirmed) await notifier.reset(loom.id);
+  }
+
+  Future<void> _delete(BuildContext context, LoomsNotifier notifier) async {
+    final confirmed = await _confirm(
+      context,
+      title: "Delete '${loom.name}'?",
+      message: 'Its tracked time will be lost.',
+      action: 'Delete',
+    );
+    if (confirmed) await notifier.delete(loom.id);
   }
 }
 

@@ -44,7 +44,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _addLoom() async {
     final name = await showLoomNameDialog(context);
-    if (name != null) await ref.read(loomsProvider.notifier).add(name);
+    if (name == null || !mounted) return;
+    await ref.read(loomsProvider.notifier).add(name);
   }
 
   @override
