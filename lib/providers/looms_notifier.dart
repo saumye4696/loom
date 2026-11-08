@@ -70,7 +70,13 @@ class LoomsNotifier extends AsyncNotifier<List<Loom>> {
   }
 
   /// The loaded list. Throws [StateError] before the first load completes.
-  List<Loom> get _current => state.requireValue;
+  List<Loom> get _current {
+    final looms = state.value;
+    if (looms == null) {
+      throw StateError('Looms have not finished loading yet.');
+    }
+    return looms;
+  }
 
   DateTime _now() => ref.read(clockProvider)();
 
