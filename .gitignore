@@ -121,3 +121,9 @@ app.*.symbols
 
 # IntelliJ / Android Studio
 .idea/
+
+# macOS Finder metadata
+.DS_Store
+
+# Claude Cowork output files
+Claude outputs/
