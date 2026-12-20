@@ -69,6 +69,26 @@ class LoomsNotifier extends AsyncNotifier<List<Loom>> {
     ]);
   }
 
+  /// Re-reads the looms from storage, for changes made outside the app (such
+  /// as a pause from the Lock Screen).
+  ///
+  /// Waits for queued saves first, so an older save can't overwrite the
+  /// change after this reload. Never shows a loading state; if the load
+  /// fails, the current state stays and no notice is shown. Does nothing
+  /// before the first load has completed.
+  Future<void> reload() async {
+    if (state.value == null) return;
+    final repository = ref.read(loomRepositoryProvider);
+    await _saveQueue;
+    try {
+      final result = await repository.load();
+      if (!ref.mounted) return;
+      state = AsyncData(result.looms);
+    } catch (_) {
+      // Keep what is on screen.
+    }
+  }
+
   /// The loaded list. Throws [StateError] before the first load completes.
   List<Loom> get _current {
     final looms = state.value;
