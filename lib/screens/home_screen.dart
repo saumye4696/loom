@@ -5,6 +5,7 @@ import 'package:loom/providers/looms_notifier.dart';
 import 'package:loom/providers/storage_notice.dart';
 import 'package:loom/providers/ticker.dart';
 import 'package:loom/utils/loom_summary.dart';
+import 'package:loom/widgets/loom_actions_sheet.dart';
 import 'package:loom/widgets/loom_card.dart';
 import 'package:loom/widgets/loom_name_dialog.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -114,7 +115,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           child: const Text('New loom'),
                         ),
                       )
-                    : _LoomList(looms: items),
+                    : _LoomList(
+                        looms: items,
+                        onMore: (loom) => showLoomActions(context, ref, loom),
+                      ),
               ),
             ),
           ],
@@ -168,9 +172,10 @@ class _Header extends StatelessWidget {
 }
 
 class _LoomList extends StatelessWidget {
-  const _LoomList({required this.looms});
+  const _LoomList({required this.looms, required this.onMore});
 
   final List<Loom> looms;
+  final void Function(Loom loom) onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -180,8 +185,11 @@ class _LoomList extends StatelessWidget {
       separatorBuilder: (context, index) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final loom = looms[index];
-        // The ⋯ actions sheet is wired up in the next change.
-        return LoomCard(key: ValueKey(loom.id), loom: loom, onMore: () {});
+        return LoomCard(
+          key: ValueKey(loom.id),
+          loom: loom,
+          onMore: () => onMore(loom),
+        );
       },
     );
   }

@@ -8,6 +8,7 @@ import 'package:loom/models/loom.dart';
 import 'package:loom/providers/clock.dart';
 import 'package:loom/providers/looms_notifier.dart';
 import 'package:loom/providers/ticker.dart';
+import 'package:loom/widgets/loom_card.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../helpers/fakes.dart';
@@ -84,20 +85,133 @@ void main() {
     expect(find.text('2 running · 3 looms'), findsOneWidget);
   });
 
+  Future<void> openMore(WidgetTester tester) async {
+    await tester.tap(find.bySemanticsLabel('More'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> chooseInSheet(WidgetTester tester, String row) async {
+    await openMore(tester);
+    await tester.tap(find.text(row));
+    await tester.pumpAndSettle();
+  }
+
+  ShadButton button(WidgetTester tester, String label) =>
+      tester.widget<ShadButton>(find.widgetWithText(ShadButton, label));
+
   testWidgets('adding a loom shows it paused at 0:00:00', (tester) async {
     await pumpLoaded(tester);
 
     await tester.tap(headerNewButton());
     await tester.pumpAndSettle();
+    expect(find.text('Name the task you want to time.'), findsOneWidget);
+    expect(find.text('Up to 40 characters.'), findsOneWidget);
     await tester.enterText(find.byType(EditableText), '  Deep work ');
     await tester.pump();
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.widgetWithText(ShadButton, 'Create'));
     await tester.pumpAndSettle();
 
     expect(find.text('Deep work'), findsOneWidget);
     expect(find.text('0:00:00'), findsOneWidget);
     expect(find.bySemanticsLabel('Start'), findsOneWidget);
     expect(repo.saved.single.name, 'Deep work');
+  });
+
+  testWidgets('the name dialog blocks invalid names', (tester) async {
+    await pumpLoaded(tester);
+    await tester.tap(headerNewButton());
+    await tester.pumpAndSettle();
+    expect(button(tester, 'Create').onPressed, isNull);
+
+    await tester.enterText(find.byType(EditableText), 'a' * 41);
+    await tester.pump();
+
+    expect(find.text('Name must be 40 characters or fewer'), findsOneWidget);
+    expect(find.text('Up to 40 characters.'), findsNothing);
+    expect(button(tester, 'Create').onPressed, isNull);
+
+    await tester.tap(find.widgetWithText(ShadButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text(emptyTitle), findsOneWidget);
+    expect(repo.saveCount, 0);
+  });
+
+  testWidgets('the more sheet shows state and actions', (tester) async {
+    repo = InMemoryLoomRepository(
+      initial: [stored(accumulated: const Duration(minutes: 5))],
+    );
+    await pumpLoaded(tester);
+
+    await openMore(tester);
+
+    expect(find.text('Paused at 0:05:00'), findsOneWidget);
+    expect(find.text('Rename'), findsOneWidget);
+    expect(find.text('Reset to 0:00:00'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+  });
+
+  testWidgets('reset asks for confirmation', (tester) async {
+    repo = InMemoryLoomRepository(
+      initial: [stored(accumulated: const Duration(minutes: 5))],
+    );
+    await pumpLoaded(tester);
+
+    await chooseInSheet(tester, 'Reset to 0:00:00');
+    expect(find.text("Reset 'Deep work'?"), findsOneWidget);
+    expect(find.text('The timer stops and goes back to 0:00:00.'),
+        findsOneWidget);
+    await tester.tap(find.widgetWithText(ShadButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('0:05:00'), findsOneWidget);
+
+    await chooseInSheet(tester, 'Reset to 0:00:00');
+    await tester.tap(find.widgetWithText(ShadButton, 'Reset'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('0:00:00'), findsOneWidget);
+    expect(repo.saved.single.accumulated, Duration.zero);
+  });
+
+  testWidgets('rename updates the card', (tester) async {
+    repo = InMemoryLoomRepository(initial: [stored()]);
+    await pumpLoaded(tester);
+
+    await chooseInSheet(tester, 'Rename');
+    expect(find.text('Rename loom'), findsOneWidget);
+    expect(find.text("Pick a new name. The time on it doesn't change."),
+        findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'Reading');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ShadButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reading'), findsOneWidget);
+    expect(find.text('Deep work'), findsNothing);
+    expect(repo.saved.single.name, 'Reading');
+  });
+
+  testWidgets('delete asks for confirmation and states the time',
+      (tester) async {
+    repo = InMemoryLoomRepository(initial: [stored().start(t0)]);
+    await pumpLoaded(tester);
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(LoomCard)));
+    expect(container.exists(tickerProvider), isTrue);
+    clock.advance(const Duration(seconds: 90));
+
+    await chooseInSheet(tester, 'Delete');
+    expect(find.text("Delete 'Deep work'?"), findsOneWidget);
+    expect(
+      find.text("Its tracked time (0:01:30) will be lost. This can't be undone."),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(ShadButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(emptyTitle), findsOneWidget);
+    expect(repo.saved, isEmpty);
+    expect(container.exists(tickerProvider), isFalse,
+        reason: 'nothing is running, so the ticker should be disposed');
   });
 
   testWidgets('play starts the loom and the time follows the ticker',
