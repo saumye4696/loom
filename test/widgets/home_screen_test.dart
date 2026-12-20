@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loom/app.dart';
@@ -288,5 +289,89 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(emptyTitle), findsOneWidget);
+  });
+
+  group('on an iPhone-sized screen', () {
+    setUp(() {});
+
+    Future<void> phone(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(393 * 3, 852 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('secondary text uses the muted colour', (tester) async {
+      await phone(tester);
+      repo = InMemoryLoomRepository(initial: [stored().start(t0)]);
+      await pumpLoaded(tester);
+
+      final summary = tester.widget<Text>(find.text('1 running · 1 loom'));
+      expect(summary.style?.color,
+          const ShadZincColorScheme.light().mutedForeground);
+    });
+
+    testWidgets('an invalid name shows Create as disabled', (tester) async {
+      await phone(tester);
+      await pumpLoaded(tester);
+      await tester.tap(headerNewButton());
+      await tester.pumpAndSettle();
+
+      expect(button(tester, 'Create').enabled, isFalse);
+      await tester.enterText(find.byType(EditableText), 'Deep work');
+      await tester.pump();
+      expect(button(tester, 'Create').enabled, isTrue);
+    });
+
+    testWidgets('dialogs keep a margin and put the action on top',
+        (tester) async {
+      await phone(tester);
+      repo = InMemoryLoomRepository(initial: [stored()]);
+      await pumpLoaded(tester);
+
+      await chooseInSheet(tester, 'Delete');
+
+      // ShadDialog's own box fills the screen; the visible card sits inside.
+      // With a 16-pt margin plus 24-pt padding the title starts at 40 pt
+      // (24 pt when the card runs edge to edge).
+      expect(tester.getTopLeft(find.text("Delete 'Deep work'?")).dx,
+          moreOrLessEquals(40, epsilon: 1));
+      expect(
+        tester.getTopLeft(find.widgetWithText(ShadButton, 'Delete')).dy,
+        lessThan(tester.getTopLeft(find.widgetWithText(ShadButton, 'Cancel')).dy),
+      );
+      expect(
+        tester.getTopLeft(find.textContaining('Its tracked time')).dx,
+        moreOrLessEquals(
+            tester.getTopLeft(find.text("Delete 'Deep work'?")).dx,
+            epsilon: 1),
+      );
+    });
+
+    testWidgets('the sheet title is left-aligned', (tester) async {
+      await phone(tester);
+      repo = InMemoryLoomRepository(initial: [stored()]);
+      await pumpLoaded(tester);
+
+      await openMore(tester);
+
+      final title = find.descendant(
+          of: find.byType(ShadSheet), matching: find.text('Deep work'));
+      // Where the first glyph starts inside the title's box: 0 when the
+      // text is left-aligned, larger when centred.
+      final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: title, matching: find.byType(RichText)));
+      final firstGlyph = paragraph.getOffsetForCaret(
+          const TextPosition(offset: 0), Rect.zero);
+      expect(firstGlyph.dx, lessThan(1));
+    });
+
+    testWidgets('toasts span the screen width', (tester) async {
+      await phone(tester);
+      repo = InMemoryLoomRepository(recovered: true);
+      await pumpLoaded(tester);
+
+      expect(tester.getSize(find.byType(ShadToast)).width,
+          greaterThanOrEqualTo(393 - 32 - 1));
+    });
   });
 }

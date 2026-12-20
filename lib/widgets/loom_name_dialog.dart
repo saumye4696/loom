@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:loom/models/loom.dart';
+import 'package:loom/widgets/dialog_constraints.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 /// Asks for a loom name. Pass [initialName] to rename an existing loom.
@@ -46,6 +47,7 @@ class _LoomNameDialogState extends State<LoomNameDialog> {
     final showError = _edited && error != null;
 
     return ShadDialog(
+      constraints: dialogConstraints(context),
       title: Text(_isRename ? 'Rename loom' : 'New loom'),
       description: Text(
         _isRename
@@ -53,13 +55,14 @@ class _LoomNameDialogState extends State<LoomNameDialog> {
             : 'Name the task you want to time.',
       ),
       actions: [
+        ShadButton(
+          enabled: error == null,
+          onPressed: error == null ? _submit : null,
+          child: Text(_isRename ? 'Save' : 'Create'),
+        ),
         ShadButton.outline(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
-        ),
-        ShadButton(
-          onPressed: error == null ? _submit : null,
-          child: Text(_isRename ? 'Save' : 'Create'),
         ),
       ],
       child: Padding(
@@ -68,7 +71,12 @@ class _LoomNameDialogState extends State<LoomNameDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Name', style: theme.textTheme.small),
+            Text(
+              'Name',
+              style: theme.textTheme.small.copyWith(
+                color: theme.colorScheme.foreground,
+              ),
+            ),
             const SizedBox(height: 8),
             ShadInput(
               controller: _controller,
@@ -89,7 +97,10 @@ class _LoomNameDialogState extends State<LoomNameDialog> {
                       fontSize: 13,
                       color: theme.colorScheme.destructive,
                     )
-                  : theme.textTheme.muted.copyWith(fontSize: 13),
+                  : theme.textTheme.muted.copyWith(
+                      fontSize: 13,
+                      color: theme.colorScheme.mutedForeground,
+                    ),
             ),
           ],
         ),

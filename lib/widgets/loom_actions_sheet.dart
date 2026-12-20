@@ -4,6 +4,7 @@ import 'package:loom/models/loom.dart';
 import 'package:loom/providers/clock.dart';
 import 'package:loom/providers/looms_notifier.dart';
 import 'package:loom/utils/duration_format.dart';
+import 'package:loom/widgets/dialog_constraints.dart';
 import 'package:loom/widgets/loom_name_dialog.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -165,6 +166,7 @@ Future<bool> _confirm(
   final confirmed = await showShadDialog<bool>(
     context: context,
     builder: (context) => ShadDialog.alert(
+      constraints: dialogConstraints(context),
       title: Text(title),
       description: Text(description),
       actionsAxis: Axis.vertical,

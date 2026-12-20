@@ -155,13 +155,19 @@ class _Header extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(summary, style: theme.textTheme.muted),
+                Text(
+                  summary,
+                  style: theme.textTheme.muted.copyWith(
+                    color: theme.colorScheme.mutedForeground,
+                  ),
+                ),
               ],
             ),
           ),
           ShadButton(
             size: ShadButtonSize.sm,
             leading: const Icon(LucideIcons.plus, size: 16),
+            enabled: onNew != null,
             onPressed: onNew,
             child: const Text('New loom'),
           ),
@@ -240,7 +246,11 @@ class _Message extends StatelessWidget {
               child: Text(
                 description,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.muted.copyWith(fontSize: 15, height: 1.5),
+                style: theme.textTheme.muted.copyWith(
+                  fontSize: 15,
+                  height: 1.5,
+                  color: theme.colorScheme.mutedForeground,
+                ),
               ),
             ),
             const SizedBox(height: 22),

@@ -14,14 +14,8 @@ class LoomApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ShadApp.custom(
       themeMode: ThemeMode.system,
-      theme: ShadThemeData(
-        brightness: Brightness.light,
-        colorScheme: const ShadZincColorScheme.light(),
-      ),
-      darkTheme: ShadThemeData(
-        brightness: Brightness.dark,
-        colorScheme: const ShadZincColorScheme.dark(),
-      ),
+      theme: _theme(Brightness.light, const ShadZincColorScheme.light()),
+      darkTheme: _theme(Brightness.dark, const ShadZincColorScheme.dark()),
       appBuilder: (context) => MaterialApp(
         title: 'Loom',
         theme: Theme.of(context),
@@ -31,4 +25,31 @@ class LoomApp extends StatelessWidget {
       ),
     );
   }
+}
+
+// shadcn's defaults for small screens are made for the web: edge-to-edge
+// square dialogs, centred text and Cancel above the main action. Loom is a
+// phone app, so keep rounded corners, left-aligned text and the main
+// action on top, as in the mockups.
+ShadThemeData _theme(Brightness brightness, ShadColorScheme colorScheme) {
+  const dialog = ShadDialogTheme(
+    removeBorderRadiusWhenTiny: false,
+    radius: BorderRadius.all(Radius.circular(12)),
+    titleTextAlign: TextAlign.start,
+    descriptionTextAlign: TextAlign.start,
+    actionsVerticalDirection: VerticalDirection.down,
+  );
+  return ShadThemeData(
+    brightness: brightness,
+    colorScheme: colorScheme,
+    primaryDialogTheme: dialog,
+    alertDialogTheme: dialog,
+    sheetTheme: const ShadSheetTheme(
+      removeBorderRadiusWhenTiny: false,
+      radius: BorderRadius.vertical(top: Radius.circular(16)),
+      titleTextAlign: TextAlign.start,
+      descriptionTextAlign: TextAlign.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
+    ),
+  );
 }
