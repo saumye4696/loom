@@ -21,11 +21,11 @@ void main() {
   });
 
   ProviderContainer makeContainer() => ProviderContainer.test(
-        overrides: [
-          clockProvider.overrideWithValue(clock.call),
-          loomRepositoryProvider.overrideWithValue(repo),
-        ],
-      );
+    overrides: [
+      clockProvider.overrideWithValue(clock.call),
+      loomRepositoryProvider.overrideWithValue(repo),
+    ],
+  );
 
   /// Creates a container and waits for the first load.
   Future<(ProviderContainer, LoomsNotifier)> loaded() async {
@@ -53,8 +53,10 @@ void main() {
     final (container, _) = await loaded();
 
     expect(looms(container), isEmpty);
-    expect(container.read(storageNoticeProvider),
-        StorageNotice.recoveredFromUnreadableData);
+    expect(
+      container.read(storageNoticeProvider),
+      StorageNotice.recoveredFromUnreadableData,
+    );
   });
 
   test('add appends a paused loom with a trimmed name and saves it', () async {
@@ -249,8 +251,7 @@ void main() {
 
   group('reload', () {
     test('reload picks up a change made outside the app', () async {
-      final running = Loom(id: 'a', name: 'Deep work', createdAt: t0)
-          .start(t0);
+      final running = Loom(id: 'a', name: 'Deep work', createdAt: t0).start(t0);
       repo = InMemoryLoomRepository(initial: [running]);
       final (container, notifier) = await loaded();
 
@@ -280,10 +281,13 @@ void main() {
       repo = gated;
       final (container, notifier) = await loaded();
       gated.calls.clear();
+      // Outside the app, the loom is paused right after the app's save lands.
+      final pausedAt = t0.add(const Duration(minutes: 5));
+      gated.onSaveDone = () =>
+          gated.saved = [gated.saved.single.pause(pausedAt)];
 
       final started = notifier.start('a');
       await Future<void>.delayed(Duration.zero);
-      // Outside the app, the loom is paused while the save is still held.
       final reloaded = notifier.reload();
       await Future<void>.delayed(Duration.zero);
       expect(gated.calls, ['save']);
@@ -293,7 +297,33 @@ void main() {
       await reloaded;
 
       expect(gated.calls, ['save', 'load']);
+      expect(looms(container).single.isRunning, isFalse);
+      expect(looms(container).single.accumulated, const Duration(minutes: 5));
       expect(looms(container), gated.saved);
+      expect(gated.saved.single.isRunning, isFalse);
+    });
+
+    test('an action during a reload is not overwritten by it', () async {
+      final gated = _OrderedGateRepository(
+        initial: [Loom(id: 'a', name: 'Deep work', createdAt: t0)],
+        gateSaves: false,
+      );
+      repo = gated;
+      final (container, notifier) = await loaded();
+
+      final loadGate = Completer<void>();
+      gated.loadGate = loadGate;
+      final reloaded = notifier.reload();
+      await Future<void>.delayed(Duration.zero);
+
+      // The in-app action lands while the reload's load is still pending.
+      final renamed = notifier.rename('a', 'Renamed');
+      await renamed;
+      loadGate.complete();
+      await reloaded;
+
+      expect(looms(container).single.name, 'Renamed');
+      expect(gated.saved.single.name, 'Renamed');
     });
 
     test('reload keeps state when load fails', () async {
@@ -311,17 +341,30 @@ void main() {
   });
 }
 
-/// Holds every save until [gate] completes, and records the order of calls.
+/// Holds every save until [gate] completes (unless [gateSaves] is false),
+/// holds one load on [loadGate] after reading, and records the order of calls.
 class _OrderedGateRepository extends InMemoryLoomRepository {
-  _OrderedGateRepository({super.initial});
+  _OrderedGateRepository({super.initial, bool gateSaves = true}) {
+    if (!gateSaves) gate.complete();
+  }
 
   final gate = Completer<void>();
   final calls = <String>[];
 
+  /// If set, the next load reads storage, then waits for this before returning.
+  Completer<void>? loadGate;
+
+  /// Runs after each save has been stored.
+  void Function()? onSaveDone;
+
   @override
-  Future<LoadResult> load() {
+  Future<LoadResult> load() async {
     calls.add('load');
-    return super.load();
+    final result = await super.load();
+    final held = loadGate;
+    loadGate = null;
+    if (held != null) await held.future;
+    return result;
   }
 
   @override
@@ -329,6 +372,7 @@ class _OrderedGateRepository extends InMemoryLoomRepository {
     calls.add('save');
     await gate.future;
     await super.save(looms);
+    onSaveDone?.call();
   }
 }
 

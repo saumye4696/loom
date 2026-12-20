@@ -24,6 +24,10 @@ class LoomsNotifier extends AsyncNotifier<List<Loom>> {
   /// and overwrite, a newer one.
   Future<void> _saveQueue = Future<void>.value();
 
+  /// Counts [_commit] calls, so [reload] can tell an in-app action landed
+  /// while it was waiting.
+  int _commitCount = 0;
+
   @override
   Future<List<Loom>> build() async {
     final result = await ref.watch(loomRepositoryProvider).load();
@@ -79,13 +83,20 @@ class LoomsNotifier extends AsyncNotifier<List<Loom>> {
   Future<void> reload() async {
     if (state.value == null) return;
     final repository = ref.read(loomRepositoryProvider);
-    await _saveQueue;
-    try {
-      final result = await repository.load();
-      if (!ref.mounted) return;
-      state = AsyncData(result.looms);
-    } catch (_) {
-      // Keep what is on screen.
+    while (true) {
+      final generation = _commitCount;
+      try {
+        await _saveQueue;
+        final result = await repository.load();
+        if (!ref.mounted) return;
+        // An in-app action landed meanwhile: this list is stale and the
+        // action's own save is already queued. Wait for it and load again.
+        if (generation != _commitCount) continue;
+        state = AsyncData(result.looms);
+      } catch (_) {
+        // Keep what is on screen.
+      }
+      return;
     }
   }
 
@@ -120,6 +131,7 @@ class LoomsNotifier extends AsyncNotifier<List<Loom>> {
   ///
   /// The returned future completes when that save has finished (or failed).
   Future<void> _commit(List<Loom> looms) {
+    _commitCount++;
     state = AsyncData(looms);
     // Read dependencies now: the save may run after this notifier's ref has
     // been disposed, and a disposed ref must not be used.
