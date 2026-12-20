@@ -1,0 +1,61 @@
+import 'package:loom/data/loom_repository.dart';
+import 'package:loom/models/loom.dart';
+
+/// A clock that only moves when the test says so.
+class FakeClock {
+  FakeClock(this.now);
+
+  DateTime now;
+
+  DateTime call() => now;
+
+  void advance(Duration duration) => now = now.add(duration);
+}
+
+/// A [LoomRepository] that keeps everything in memory and can be told to
+/// fail once.
+class InMemoryLoomRepository implements LoomRepository {
+  InMemoryLoomRepository({List<Loom> initial = const [], this.recovered = false})
+      : saved = List.of(initial);
+
+  /// What the last successful save wrote.
+  List<Loom> saved;
+
+  /// Number of save calls, including failed ones.
+  int saveCount = 0;
+
+  /// Reported by the next load as `recoveredFromUnreadableData`, then cleared.
+  bool recovered;
+
+  /// If set, the next load throws this, then it is cleared.
+  Object? failNextLoadWith;
+
+  /// If set, the next save throws this, then it is cleared.
+  Object? failNextSaveWith;
+
+  @override
+  Future<LoadResult> load() async {
+    final error = failNextLoadWith;
+    if (error != null) {
+      failNextLoadWith = null;
+      throw error;
+    }
+    final result = LoadResult(
+      List.of(saved),
+      recoveredFromUnreadableData: recovered,
+    );
+    recovered = false;
+    return result;
+  }
+
+  @override
+  Future<void> save(List<Loom> looms) async {
+    saveCount++;
+    final error = failNextSaveWith;
+    if (error != null) {
+      failNextSaveWith = null;
+      throw error;
+    }
+    saved = List.of(looms);
+  }
+}
