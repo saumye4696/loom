@@ -87,6 +87,29 @@ void main() {
     expect(find.text('2 running · 3 looms'), findsOneWidget);
   });
 
+  testWidgets('resuming reloads looms', (tester) async {
+    repo = InMemoryLoomRepository(initial: [stored().start(t0)]);
+    await pumpLoaded(tester);
+    expect(find.text('1 running · 1 loom'), findsOneWidget);
+
+    // Paused from outside the app, e.g. the Lock Screen.
+    repo.saved = [repo.saved.single.pause(t0.add(const Duration(minutes: 5)))];
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 loom'), findsOneWidget);
+    expect(find.text('1 running · 1 loom'), findsNothing);
+  });
+
   Future<void> openMore(WidgetTester tester) async {
     await tester.tap(find.bySemanticsLabel('More'));
     await tester.pumpAndSettle();
