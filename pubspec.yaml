@@ -31,6 +31,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_riverpod: ^3.3.2
+  shadcn_ui: ^0.59.0
   shared_preferences: ^2.5.6
   uuid: ^4.5.0
 
@@ -60,17 +61,6 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
-
-  # JetBrains Mono (SIL Open Font License). Download JetBrainsMono-Regular.ttf
-  # and JetBrainsMono-Bold.ttf from https://github.com/JetBrains/JetBrainsMono
-  # into fonts/, then uncomment this block. Until then Flutter falls back to
-  # the system font wherever 'JetBrains Mono' is used.
-  # fonts:
-  #   - family: JetBrains Mono
-  #     fonts:
-  #       - asset: fonts/JetBrainsMono-Regular.ttf
-  #       - asset: fonts/JetBrainsMono-Bold.ttf
-  #         weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:
