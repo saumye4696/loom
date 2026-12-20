@@ -2,41 +2,93 @@
 //  LoomWidgetsBundle.swift
 //  LoomWidgets
 //
-//  Created by Saumye Mehrotra on 20/12/26.
-//
 
-import WidgetKit
+import ActivityKit
+import AppIntents
 import SwiftUI
+import WidgetKit
 
 @main
 struct LoomWidgetsBundle: WidgetBundle {
     var body: some Widget {
-        // Placeholder until Task 7 adds the Loom Live Activity widget here.
-        PlaceholderWidget()
+        LoomLiveActivity()
     }
 }
 
-/// Keeps the bundle compiling. It declares no sizes, so it never shows in the
-/// widget gallery. Task 7 replaces it with the real Live Activity widget.
-struct PlaceholderWidget: Widget {
+// MARK: - Live Activity
+
+private enum Zinc {
+    static let background = Color(red: 0x09 / 255, green: 0x09 / 255, blue: 0x0B / 255)
+    static let foreground = Color(red: 0xFA / 255, green: 0xFA / 255, blue: 0xFA / 255)
+    static let muted = Color(red: 0xA1 / 255, green: 0xA1 / 255, blue: 0xAA / 255)
+}
+
+struct LoomLiveActivity: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "LoomPlaceholder", provider: PlaceholderProvider()) { _ in
-            EmptyView()
+        ActivityConfiguration(for: LoomActivityAttributes.self) { context in
+            // Lock Screen / banner.
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(context.state.name)
+                        .font(.subheadline)
+                        .foregroundColor(Zinc.muted)
+                        .lineLimit(1)
+                    LoomTimerText(start: context.state.effectiveStart, size: 32)
+                }
+                Spacer()
+                PauseButton(loomId: context.attributes.loomId)
+            }
+            .padding()
+            .activityBackgroundTint(Zinc.background)
+            .activitySystemActionForegroundColor(Zinc.foreground)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Text(context.state.name)
+                        .font(.subheadline)
+                        .foregroundColor(Zinc.muted)
+                        .lineLimit(1)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    PauseButton(loomId: context.attributes.loomId)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    LoomTimerText(start: context.state.effectiveStart, size: 28)
+                }
+            } compactLeading: {
+                Image(systemName: "timer").foregroundColor(Zinc.foreground)
+            } compactTrailing: {
+                LoomTimerText(start: context.state.effectiveStart, size: 14)
+                    .frame(width: 60)
+            } minimal: {
+                Image(systemName: "timer").foregroundColor(Zinc.foreground)
+            }
         }
-        .supportedFamilies([])
     }
 }
 
-struct PlaceholderProvider: TimelineProvider {
-    func placeholder(in context: Context) -> SimpleEntry { SimpleEntry(date: .now) }
-    func getSnapshot(in context: Context, completion: @escaping (SimpleEntry) -> Void) {
-        completion(SimpleEntry(date: .now))
-    }
-    func getTimeline(in context: Context, completion: @escaping (Timeline<SimpleEntry>) -> Void) {
-        completion(Timeline(entries: [SimpleEntry(date: .now)], policy: .never))
+private struct LoomTimerText: View {
+    let start: Date
+    let size: CGFloat
+
+    var body: some View {
+        Text(timerInterval: start...Date.distantFuture, countsDown: false)
+            .font(.system(size: size, weight: .semibold, design: .monospaced))
+            .foregroundColor(Zinc.foreground)
+            .multilineTextAlignment(.leading)
     }
 }
 
-struct SimpleEntry: TimelineEntry {
-    let date: Date
+private struct PauseButton: View {
+    let loomId: String
+
+    var body: some View {
+        Button(intent: PauseLoomIntent(loomId: loomId)) {
+            Image(systemName: "pause.fill")
+                .font(.title2)
+                .foregroundColor(Zinc.foreground)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Pause")
+    }
 }
