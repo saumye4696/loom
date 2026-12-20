@@ -91,7 +91,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             Expanded(
               child: looms.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
+                // shadcn has no spinner; a short indeterminate bar is its
+                // loading indicator.
+                loading: () => const Center(
+                  child: SizedBox(
+                    width: 120,
+                    child: ShadProgress(
+                      minHeight: 4,
+                      semanticsLabel: 'Loading looms',
+                    ),
+                  ),
+                ),
                 error: (error, stackTrace) => _Message(
                   icon: LucideIcons.cloudOff,
                   title: "Couldn't load your looms",

@@ -64,13 +64,14 @@ void main() {
 
   Finder headerNewButton() => find.widgetWithText(ShadButton, 'New loom').first;
 
-  testWidgets('shows a spinner, then the empty state', (tester) async {
+  testWidgets('shows a progress bar, then the empty state', (tester) async {
     await pumpApp(tester);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(ShadProgress), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
 
     await tester.pumpAndSettle();
 
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(ShadProgress), findsNothing);
     expect(find.text(emptyTitle), findsOneWidget);
     expect(find.text(emptyText), findsOneWidget);
   });
@@ -149,6 +150,8 @@ void main() {
     expect(find.text('Rename'), findsOneWidget);
     expect(find.text('Reset to 0:00:00'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
+    expect(find.byType(ShadSeparator), findsOneWidget);
+    expect(find.byType(Divider), findsNothing);
   });
 
   testWidgets('reset asks for confirmation', (tester) async {

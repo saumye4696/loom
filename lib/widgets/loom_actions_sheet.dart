@@ -91,7 +91,7 @@ class _LoomActionsSheet extends StatelessWidget {
                 label: 'Rename',
                 action: _LoomAction.rename,
               ),
-              Divider(height: 1, thickness: 1, color: theme.colorScheme.border),
+              const ShadSeparator.horizontal(margin: EdgeInsets.zero),
               const _SheetRow(
                 icon: LucideIcons.rotateCcw,
                 label: 'Reset to 0:00:00',
