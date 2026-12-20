@@ -24,6 +24,7 @@ import ActivityKit
 /// Bridges Flutter's `loom/live_activities` channel to ActivityKit.
 final class LiveActivityPlugin: NSObject, FlutterPlugin {
   private let channel: FlutterMethodChannel
+  private var lastReconcile: Task<Void, Never>?
 
   init(channel: FlutterMethodChannel) {
     self.channel = channel
@@ -73,7 +74,12 @@ final class LiveActivityPlugin: NSObject, FlutterPlugin {
         (id, .init(name: name, effectiveStart: Date(timeIntervalSince1970: Double(ms) / 1000))))
     }
     let items = wanted
-    Task {
+    // Chain onto the previous reconcile so only one runs at a time and the
+    // latest call is applied last. `handle` runs on the main thread, so
+    // `lastReconcile` is only touched there.
+    let previous = lastReconcile
+    lastReconcile = Task {
+      await previous?.value
       await LiveActivityPlugin.reconcile(items)
       result(nil)
     }
@@ -85,7 +91,16 @@ final class LiveActivityPlugin: NSObject, FlutterPlugin {
   ) async {
     guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
     let wantedIds = Set(wanted.map { $0.id })
-    let existing = Activity<LoomActivityAttributes>.activities
+    var existing: [Activity<LoomActivityAttributes>] = []
+    var seen = Set<String>()
+    for activity in Activity<LoomActivityAttributes>.activities {
+      // Keep one activity per loom; end any duplicates.
+      if seen.insert(activity.attributes.loomId).inserted {
+        existing.append(activity)
+      } else {
+        await activity.end(nil, dismissalPolicy: .immediate)
+      }
+    }
 
     // End activities for looms that are no longer running.
     for activity in existing where !wantedIds.contains(activity.attributes.loomId) {
