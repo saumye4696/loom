@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:loom/data/loom_repository.dart';
+import 'package:loom/live_activity/live_activity_bridge.dart';
 import 'package:loom/models/loom.dart';
 
 /// A clock that only moves when the test says so.
@@ -58,4 +61,21 @@ class InMemoryLoomRepository implements LoomRepository {
     }
     saved = List.of(looms);
   }
+}
+
+/// A [LiveActivityBridge] that records every sync and emits external changes
+/// when the test says so.
+class FakeLiveActivityBridge implements LiveActivityBridge {
+  /// Every list passed to [sync], in order.
+  final List<List<RunningLoom>> syncs = [];
+
+  final StreamController<void> _external = StreamController<void>.broadcast();
+
+  @override
+  Future<void> sync(List<RunningLoom> running) async => syncs.add(running);
+
+  @override
+  Stream<void> get externalChanges => _external.stream;
+
+  void emitExternalChange() => _external.add(null);
 }
