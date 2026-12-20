@@ -18,8 +18,10 @@ class FakeClock {
 /// A [LoomRepository] that keeps everything in memory and can be told to
 /// fail once.
 class InMemoryLoomRepository implements LoomRepository {
-  InMemoryLoomRepository({List<Loom> initial = const [], this.recovered = false})
-      : saved = List.of(initial);
+  InMemoryLoomRepository({
+    List<Loom> initial = const [],
+    this.recovered = false,
+  }) : saved = List.of(initial);
 
   /// What the last successful save wrote.
   List<Loom> saved;
@@ -78,4 +80,18 @@ class FakeLiveActivityBridge implements LiveActivityBridge {
   Stream<void> get externalChanges => _external.stream;
 
   void emitExternalChange() => _external.add(null);
+}
+
+/// A [LiveActivityBridge] whose sync throws and whose stream can error.
+class ThrowingLiveActivityBridge implements LiveActivityBridge {
+  final StreamController<void> _external = StreamController<void>.broadcast();
+
+  @override
+  Future<void> sync(List<RunningLoom> running) async =>
+      throw StateError('sync failed');
+
+  @override
+  Stream<void> get externalChanges => _external.stream;
+
+  void emitExternalError() => _external.addError(StateError('stream failed'));
 }

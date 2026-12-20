@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loom/live_activity/live_activity_bridge.dart';
@@ -104,7 +106,33 @@ void main() {
     bridge.emitExternalChange();
     await pumpEventQueue();
 
-    expect(container.read(loomsProvider).requireValue.single.isRunning, isFalse);
+    expect(
+      container.read(loomsProvider).requireValue.single.isRunning,
+      isFalse,
+    );
     expect(bridge.syncs.last, isEmpty);
+  });
+
+  test('a bridge that throws leaves the app working', () async {
+    repo = InMemoryLoomRepository(initial: [running('a', 'Deep work')]);
+    final throwing = ThrowingLiveActivityBridge();
+    final errors = <Object>[];
+    await runZonedGuarded(() async {
+      final container = ProviderContainer.test(
+        overrides: [
+          clockProvider.overrideWithValue(clock.call),
+          loomRepositoryProvider.overrideWithValue(repo),
+          liveActivityBridgeProvider.overrideWithValue(throwing),
+        ],
+      );
+      container.read(liveActivitySyncProvider);
+      final looms = await container.read(loomsProvider.future);
+      throwing.emitExternalError();
+      await container.read(loomsProvider.notifier).reload();
+      await pumpEventQueue();
+      expect(looms.single.name, 'Deep work');
+    }, (e, _) => errors.add(e));
+
+    expect(errors, isEmpty);
   });
 }
