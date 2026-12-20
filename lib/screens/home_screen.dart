@@ -4,15 +4,23 @@ import 'package:loom/models/loom.dart';
 import 'package:loom/providers/looms_notifier.dart';
 import 'package:loom/providers/storage_notice.dart';
 import 'package:loom/providers/ticker.dart';
+import 'package:loom/utils/loom_summary.dart';
 import 'package:loom/widgets/loom_card.dart';
 import 'package:loom/widgets/loom_name_dialog.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
-/// The user-facing text for a [StorageNotice].
-String storageNoticeMessage(StorageNotice notice) => switch (notice) {
+/// Toast title for a [StorageNotice].
+String storageNoticeTitle(StorageNotice notice) => switch (notice) {
       StorageNotice.recoveredFromUnreadableData =>
-        "Saved data couldn't be read. A backup was kept and Loom started fresh.",
-      StorageNotice.saveFailed =>
-        "Couldn't save — changes may be lost if the app closes.",
+        "Saved data couldn't be read",
+      StorageNotice.saveFailed => "Couldn't save",
+    };
+
+/// Toast description for a [StorageNotice].
+String storageNoticeDescription(StorageNotice notice) => switch (notice) {
+      StorageNotice.recoveredFromUnreadableData =>
+        'A backup was kept and Loom started fresh.',
+      StorageNotice.saveFailed => 'Changes may be lost if the app closes.',
     };
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -48,46 +56,112 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     await ref.read(loomsProvider.notifier).add(name);
   }
 
+  void _showNotice(StorageNotice notice) {
+    final title = Text(storageNoticeTitle(notice));
+    final description = Text(storageNoticeDescription(notice));
+    ShadToaster.of(context).show(
+      notice == StorageNotice.saveFailed
+          ? ShadToast.destructive(title: title, description: description)
+          : ShadToast(title: title, description: description),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<StorageNotice?>(storageNoticeProvider, (previous, next) {
       if (next == null) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(storageNoticeMessage(next))),
-      );
+      _showNotice(next);
       ref.read(storageNoticeProvider.notifier).clear();
     });
 
     final looms = ref.watch(loomsProvider);
+    final loaded = looms.value;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Loom'),
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        titleTextStyle: const TextStyle(
-          letterSpacing: 4,
-          fontSize: 30,
-          color: Colors.blue,
-          fontFamily: 'JetBrains Mono',
+      backgroundColor: ShadTheme.of(context).colorScheme.background,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Header(
+              summary: loaded == null ? '' : loomSummary(loaded),
+              onNew: loaded == null ? null : _addLoom,
+            ),
+            Expanded(
+              child: looms.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, stackTrace) => _Message(
+                  icon: LucideIcons.cloudOff,
+                  title: "Couldn't load your looms",
+                  description: 'Something went wrong reading your saved looms.',
+                  action: ShadButton.outline(
+                    leading: const Icon(LucideIcons.refreshCw, size: 16),
+                    onPressed: () => ref.invalidate(loomsProvider),
+                    child: const Text('Retry'),
+                  ),
+                ),
+                data: (items) => items.isEmpty
+                    ? _Message(
+                        icon: LucideIcons.timer,
+                        title: 'No looms yet',
+                        description:
+                            'Create a loom for each task you want to time. '
+                            'They keep counting even when Loom is closed.',
+                        action: ShadButton(
+                          leading: const Icon(LucideIcons.plus, size: 16),
+                          onPressed: _addLoom,
+                          child: const Text('New loom'),
+                        ),
+                      )
+                    : _LoomList(looms: items),
+              ),
+            ),
+          ],
         ),
-        animateColor: true,
-        actionsIconTheme: const IconThemeData(color: Colors.blue),
-        actions: [
-          IconButton(
-            tooltip: 'New loom',
-            onPressed: looms.hasValue ? _addLoom : null,
-            icon: const Icon(Icons.add),
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.summary, required this.onNew});
+
+  final String summary;
+  final VoidCallback? onNew;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Loom',
+                  style: theme.textTheme.h3.copyWith(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.8,
+                    height: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(summary, style: theme.textTheme.muted),
+              ],
+            ),
+          ),
+          ShadButton(
+            size: ShadButtonSize.sm,
+            leading: const Icon(LucideIcons.plus, size: 16),
+            onPressed: onNew,
+            child: const Text('New loom'),
           ),
         ],
-      ),
-      body: looms.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => _LoadError(
-          onRetry: () => ref.invalidate(loomsProvider),
-        ),
-        data: (items) =>
-            items.isEmpty ? const _EmptyState() : _LoomList(looms: items),
       ),
     );
   }
@@ -100,46 +174,71 @@ class _LoomList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       itemCount: looms.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final loom = looms[index];
-        return LoomCard(key: ValueKey(loom.id), loom: loom);
+        // The ⋯ actions sheet is wired up in the next change.
+        return LoomCard(key: ValueKey(loom.id), loom: loom, onMore: () {});
       },
     );
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+/// Centered icon, title, description and one action: the empty state and
+/// the load-error state.
+class _Message extends StatelessWidget {
+  const _Message({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final Widget action;
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Padding(
-        padding: EdgeInsets.all(24),
-        child: Text('No looms yet. Tap + to start one.', textAlign: TextAlign.center),
-      ),
-    );
-  }
-}
-
-class _LoadError extends StatelessWidget {
-  const _LoadError({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text("Couldn't load your looms"),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: onRetry, child: const Text('Retry')),
-        ],
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(40, 0, 40, 96),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.muted,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, size: 26, color: theme.colorScheme.foreground),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.h4.copyWith(fontSize: 20),
+            ),
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 290),
+              child: Text(
+                description,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.muted.copyWith(fontSize: 15, height: 1.5),
+              ),
+            ),
+            const SizedBox(height: 22),
+            action,
+          ],
+        ),
       ),
     );
   }

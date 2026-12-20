@@ -5,15 +5,16 @@ import 'package:loom/providers/clock.dart';
 import 'package:loom/providers/looms_notifier.dart';
 import 'package:loom/providers/ticker.dart';
 import 'package:loom/utils/duration_format.dart';
-import 'package:loom/widgets/loom_name_dialog.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
-enum _LoomAction { rename, reset, delete }
-
-/// One loom: its name, elapsed time, a play/pause button and a ⋯ menu.
+/// One loom: name (+ Running badge), elapsed time, Start/Pause and ⋯.
 class LoomCard extends ConsumerWidget {
-  const LoomCard({super.key, required this.loom});
+  const LoomCard({super.key, required this.loom, required this.onMore});
 
   final Loom loom;
+
+  /// Opens the actions for this loom (rename, reset, delete).
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,125 +26,131 @@ class LoomCard extends ConsumerWidget {
           )
         : loom.accumulated;
 
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final theme = ShadTheme.of(context);
+    final colors = theme.colorScheme;
     final notifier = ref.read(loomsProvider.notifier);
 
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: loom.isRunning ? colors.primary : Colors.transparent,
-          width: 1.5,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    loom.name,
-                    style: textTheme.titleMedium,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
+    return ShadCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 14),
+      border: loom.isRunning
+          ? ShadBorder.all(color: colors.ring, width: 2)
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        loom.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.p.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: colors.foreground,
+                        ),
+                      ),
+                    ),
+                    if (loom.isRunning) ...[
+                      const SizedBox(width: 8),
+                      const _RunningBadge(),
+                    ],
+                  ],
+                ),
+              ),
+              Semantics(
+                button: true,
+                label: 'More',
+                child: ShadIconButton.ghost(
+                  icon: const Icon(LucideIcons.ellipsis),
+                  iconSize: 18,
+                  width: 40,
+                  height: 40,
+                  foregroundColor: colors.mutedForeground,
+                  onPressed: onMore,
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
                     formatElapsed(elapsed),
-                    style: textTheme.headlineMedium?.copyWith(
-                      fontFamily: 'JetBrains Mono',
+                    style: TextStyle(
+                      fontFamily: kDefaultFontFamilyMono,
+                      fontSize: 38,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: -1.5,
+                      height: 1.1,
                       // Fixed-width digits, so the time doesn't jiggle.
                       fontFeatures: const [FontFeature.tabularFigures()],
-                      color: loom.isRunning ? colors.primary : null,
+                      color: loom.isRunning
+                          ? colors.foreground
+                          : colors.mutedForeground,
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
-            IconButton.filledTonal(
-              tooltip: loom.isRunning ? 'Pause' : 'Start',
-              onPressed: () => loom.isRunning
-                  ? notifier.pause(loom.id)
-                  : notifier.start(loom.id),
-              icon: Icon(loom.isRunning ? Icons.pause : Icons.play_arrow),
-            ),
-            PopupMenuButton<_LoomAction>(
-              tooltip: 'More',
-              onSelected: (action) => _onAction(context, notifier, action),
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: _LoomAction.rename, child: Text('Rename')),
-                PopupMenuItem(value: _LoomAction.reset, child: Text('Reset')),
-                PopupMenuItem(value: _LoomAction.delete, child: Text('Delete')),
-              ],
-            ),
-          ],
-        ),
+              const SizedBox(width: 12),
+              Semantics(
+                button: true,
+                label: loom.isRunning ? 'Pause' : 'Start',
+                child: loom.isRunning
+                    ? ShadIconButton.outline(
+                        icon: const Icon(LucideIcons.pause),
+                        iconSize: 18,
+                        width: 44,
+                        height: 44,
+                        onPressed: () => notifier.pause(loom.id),
+                      )
+                    : ShadIconButton(
+                        icon: const Icon(LucideIcons.play),
+                        iconSize: 18,
+                        width: 44,
+                        height: 44,
+                        onPressed: () => notifier.start(loom.id),
+                      ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
-  }
-
-  Future<void> _onAction(
-    BuildContext context,
-    LoomsNotifier notifier,
-    _LoomAction action,
-  ) =>
-      switch (action) {
-        _LoomAction.rename => _rename(context, notifier),
-        _LoomAction.reset => _reset(context, notifier),
-        _LoomAction.delete => _delete(context, notifier),
-      };
-
-  Future<void> _rename(BuildContext context, LoomsNotifier notifier) async {
-    final name = await showLoomNameDialog(context, initialName: loom.name);
-    if (name != null) await notifier.rename(loom.id, name);
-  }
-
-  Future<void> _reset(BuildContext context, LoomsNotifier notifier) async {
-    final confirmed = await _confirm(
-      context,
-      title: "Reset '${loom.name}' to 0:00:00?",
-      action: 'Reset',
-    );
-    if (confirmed) await notifier.reset(loom.id);
-  }
-
-  Future<void> _delete(BuildContext context, LoomsNotifier notifier) async {
-    final confirmed = await _confirm(
-      context,
-      title: "Delete '${loom.name}'?",
-      message: 'Its tracked time will be lost.',
-      action: 'Delete',
-    );
-    if (confirmed) await notifier.delete(loom.id);
   }
 }
 
-Future<bool> _confirm(
-  BuildContext context, {
-  required String title,
-  String? message,
-  required String action,
-}) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: message == null ? null : Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(action),
-        ),
-      ],
-    ),
-  );
-  return confirmed ?? false;
+class _RunningBadge extends StatelessWidget {
+  const _RunningBadge();
+
+  static const _green = Color(0xFF16A34A);
+
+  @override
+  Widget build(BuildContext context) {
+    return ShadBadge.secondary(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: const BoxDecoration(
+              color: _green,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          const Text('Running'),
+        ],
+      ),
+    );
+  }
 }
