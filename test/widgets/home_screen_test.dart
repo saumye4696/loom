@@ -373,5 +373,22 @@ void main() {
       expect(tester.getSize(find.byType(ShadToast)).width,
           greaterThanOrEqualTo(393 - 32 - 1));
     });
+    testWidgets('the name dialog stays above the keyboard', (tester) async {
+      await phone(tester);
+      await pumpLoaded(tester);
+      await tester.tap(headerNewButton());
+      await tester.pumpAndSettle();
+
+      // An iPhone keyboard with the suggestion bar is about 336 pt tall.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336 * 3);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+
+      const keyboardTop = 852 - 336;
+      expect(tester.getBottomLeft(find.widgetWithText(ShadButton, 'Cancel')).dy,
+          lessThanOrEqualTo(keyboardTop));
+      expect(tester.getBottomLeft(find.widgetWithText(ShadButton, 'Create')).dy,
+          lessThanOrEqualTo(keyboardTop));
+    });
   });
 }
