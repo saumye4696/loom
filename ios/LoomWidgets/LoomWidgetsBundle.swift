@@ -58,8 +58,10 @@ struct LoomLiveActivity: Widget {
             } compactLeading: {
                 Image(systemName: "timer").foregroundColor(Zinc.foreground)
             } compactTrailing: {
-                LoomTimerText(start: context.state.effectiveStart, size: 14)
-                    .frame(width: 60)
+                LoomTimerText(start: context.state.effectiveStart, size: 12)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(width: 64)
             } minimal: {
                 Image(systemName: "timer").foregroundColor(Zinc.foreground)
             }

@@ -17,6 +17,7 @@ struct PauseLoomIntent: LiveActivityIntent {
     self.loomId = loomId
   }
 
+  @MainActor
   func perform() async throws -> some IntentResult {
     _ = LoomStore.pause(loomId: loomId, now: Date())
     for activity in Activity<LoomActivityAttributes>.activities

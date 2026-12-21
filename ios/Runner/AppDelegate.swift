@@ -81,7 +81,7 @@ final class LiveActivityPlugin: NSObject, FlutterPlugin {
     lastReconcile = Task {
       await previous?.value
       await LiveActivityPlugin.reconcile(items)
-      result(nil)
+      await MainActor.run { result(nil) }
     }
   }
 
@@ -93,7 +93,12 @@ final class LiveActivityPlugin: NSObject, FlutterPlugin {
     let wantedIds = Set(wanted.map { $0.id })
     var existing: [Activity<LoomActivityAttributes>] = []
     var seen = Set<String>()
-    for activity in Activity<LoomActivityAttributes>.activities {
+    // Ended and dismissed activities are gone as far as we're concerned (iOS
+    // ends them after 8 hours), so only active or stale ones count.
+    let live = Activity<LoomActivityAttributes>.activities.filter {
+      $0.activityState == .active || $0.activityState == .stale
+    }
+    for activity in live {
       // Keep one activity per loom; end any duplicates.
       if seen.insert(activity.attributes.loomId).inserted {
         existing.append(activity)
