@@ -1,0 +1,108 @@
+# On every merge to main: run the tests, build Loom for iPhone, and publish an
+# unsigned Loom.ipa as a GitHub release. The owner signs and installs it with
+# iloader. See docs/superpowers/specs/2026-12-22-loom-iphone-build-design.md.
+name: iPhone build
+
+on:
+  push:
+    branches: [main]
+  # Manual runs: on any branch other than main they build but don't publish.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.41.6
+
+jobs:
+  dart-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+
+  swift-tests:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      # Generates the Xcode settings and CocoaPods workspace the tests need.
+      - run: flutter build ios --simulator --debug
+      - name: Run XCTests on the first available iPhone simulator
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available --json |
+            jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid // empty')
+          test -n "$device" || { echo "No iPhone simulator found"; exit 1; }
+          xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner \
+            -destination "platform=iOS Simulator,id=$device"
+
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
+      # An .ipa is a zip with the app inside a folder named Payload.
+      - name: Package Loom.ipa
+        run: |
+          set -euo pipefail
+          app=build/ios/iphoneos/Runner.app
+          test -d "$app/PlugIns/LoomWidgetsExtension.appex"
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry Loom.ipa Payload
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: loom-ipa
+          path: Loom.ipa
+          if-no-files-found: error
+
+  publish:
+    needs: [dart-tests, swift-tests, build]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: loom-ipa
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: build-${{ github.run_number }}
+          TITLE: Loom build ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          # Re-running a finished run replaces the file instead of failing.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Loom.ipa --clobber
+          else
+            gh release create "$TAG" Loom.ipa --target "$GITHUB_SHA" --title "$TITLE" \
+              --notes "Unsigned build of $GITHUB_SHA. Download Loom.ipa and install it with iloader."
+          fi
