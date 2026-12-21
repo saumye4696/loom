@@ -234,5 +234,84 @@
     },
     "after": null,
     "dart": true
+  },
+  {
+    "name": "pause_running_no_fraction",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "a",
+    "before": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 0,
+          "startedAt": "2026-12-20T09:59:00Z"
+        }
+      ]
+    },
+    "after": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 60000,
+          "startedAt": null
+        }
+      ]
+    },
+    "dart": true
+  },
+  {
+    "name": "pause_running_millis",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "a",
+    "before": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 0,
+          "startedAt": "2026-12-20T09:59:58.123Z"
+        }
+      ]
+    },
+    "after": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 1877,
+          "startedAt": null
+        }
+      ]
+    },
+    "dart": true
+  },
+  {
+    "name": "corrupt_started_at",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "a",
+    "before": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 0,
+          "startedAt": "not a date"
+        }
+      ]
+    },
+    "after": null,
+    "dart": false
   }
 ]
