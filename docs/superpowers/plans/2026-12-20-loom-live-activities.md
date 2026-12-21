@@ -265,7 +265,7 @@ Each Swift file holds only `import Foundation` and a one-line comment, so the ta
 - In `AppDelegate.didInitializeImplicitFlutterEngine`, add `LiveActivityPlugin.register(with: engineBridge.pluginRegistry.registrar(forPlugin: "LiveActivityPlugin")!)`.
 
 - [ ] **Step 1:** Implement all of the above. Run `flutter build ios --simulator --debug` → it succeeds.
-- [ ] **Step 2: Storage check (the spike the spec asked for).** On the iPhone 15 / iOS 17.5 simulator: `flutter run`, start a loom, press ⌘L to lock, tap Pause on the Live Activity. Then run `xcrun simctl spawn booted defaults read com.example.loom loom.state` → that loom has `startedAt` null.
+- [ ] **Step 2: Storage check (the spike the spec asked for).** On the iPhone 15 / iOS 17.5 simulator: `flutter run`, start a loom, press ⌘L to lock, tap Pause on the Live Activity. Then run `plutil -p "$(xcrun simctl get_app_container booted com.example.loom data)/Library/Preferences/com.example.loom.plist"` → the `loom.state` entry has `startedAt` null for that loom. (`simctl spawn booted defaults read` reads the simulator-wide store, not the app's sandbox, so it won't show the app's data.)
   - **If the value didn't change, STOP.** Report to the owner: the intent isn't writing the app's standard storage, so the App Group fallback in the spec is needed. Don't build the fallback without the owner's go-ahead.
 - [ ] **Step 3:** Run `flutter analyze && flutter test` and the XCTests → all pass.
 - [ ] **Step 4:** Commit: `feat: Live Activity with a Pause button for running looms`.
