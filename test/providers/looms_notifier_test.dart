@@ -316,14 +316,43 @@ void main() {
       final reloaded = notifier.reload();
       await Future<void>.delayed(Duration.zero);
 
-      // The in-app action lands while the reload's load is still pending.
+      // The in-app action is requested while the reload's load is pending;
+      // it waits for the reload, then applies to the reloaded list.
       final renamed = notifier.rename('a', 'Renamed');
-      await renamed;
       loadGate.complete();
       await reloaded;
+      await renamed;
 
       expect(looms(container).single.name, 'Renamed');
       expect(gated.saved.single.name, 'Renamed');
+    });
+
+    test('an action waits for a reload, so a Lock Screen pause survives',
+        () async {
+      final a = Loom(id: 'a', name: 'A', createdAt: t0).start(t0);
+      final gated = _OrderedGateRepository(initial: [a], gateSaves: false);
+      repo = gated;
+      final (container, notifier) = await loaded();
+
+      // Outside the app, A is paused; the reload is still loading.
+      final pausedA = a.pause(t0.add(const Duration(minutes: 5)));
+      gated.saved = [pausedA];
+      final loadGate = Completer<void>();
+      gated.loadGate = loadGate;
+      final reloaded = notifier.reload();
+      await Future<void>.delayed(Duration.zero);
+
+      // The user taps an action before the reload finishes.
+      final added = notifier.add('B');
+      await Future<void>.delayed(Duration.zero);
+      loadGate.complete();
+      await reloaded;
+      await added;
+
+      expect(looms(container).map((l) => l.name), ['A', 'B']);
+      expect(looms(container).first, pausedA);
+      expect(gated.saved.first, pausedA);
+      expect(gated.saved.length, 2);
     });
 
     test('reload keeps state when load fails', () async {
