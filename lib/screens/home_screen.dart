@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:loom/models/loom.dart';
+import 'package:loom/providers/live_activity_sync.dart';
 import 'package:loom/providers/looms_notifier.dart';
 import 'package:loom/providers/storage_notice.dart';
 import 'package:loom/providers/ticker.dart';
@@ -41,7 +44,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // timestamps), but restarting the ticker repaints them immediately
     // instead of up to a second later.
     _lifecycle = AppLifecycleListener(
-      onResume: () => ref.invalidate(tickerProvider),
+      onResume: () {
+        ref.invalidate(tickerProvider);
+        // A loom may have been paused from the Lock Screen while away.
+        unawaited(ref.read(loomsProvider.notifier).reload());
+      },
     );
   }
 
@@ -69,6 +76,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(liveActivitySyncProvider);
     ref.listen<StorageNotice?>(storageNoticeProvider, (previous, next) {
       if (next == null) return;
       _showNotice(next);

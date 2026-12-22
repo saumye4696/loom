@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:loom/data/loom_repository.dart';
 import 'package:loom/models/loom.dart';
 import 'package:loom/providers/clock.dart';
 import 'package:loom/providers/looms_notifier.dart';
@@ -20,11 +21,11 @@ void main() {
   });
 
   ProviderContainer makeContainer() => ProviderContainer.test(
-        overrides: [
-          clockProvider.overrideWithValue(clock.call),
-          loomRepositoryProvider.overrideWithValue(repo),
-        ],
-      );
+    overrides: [
+      clockProvider.overrideWithValue(clock.call),
+      loomRepositoryProvider.overrideWithValue(repo),
+    ],
+  );
 
   /// Creates a container and waits for the first load.
   Future<(ProviderContainer, LoomsNotifier)> loaded() async {
@@ -52,8 +53,10 @@ void main() {
     final (container, _) = await loaded();
 
     expect(looms(container), isEmpty);
-    expect(container.read(storageNoticeProvider),
-        StorageNotice.recoveredFromUnreadableData);
+    expect(
+      container.read(storageNoticeProvider),
+      StorageNotice.recoveredFromUnreadableData,
+    );
   });
 
   test('add appends a paused loom with a trimmed name and saves it', () async {
@@ -245,6 +248,161 @@ void main() {
 
     expect(() => notifier.start('a'), throwsStateError);
   });
+
+  group('reload', () {
+    test('reload picks up a change made outside the app', () async {
+      final running = Loom(id: 'a', name: 'Deep work', createdAt: t0).start(t0);
+      repo = InMemoryLoomRepository(initial: [running]);
+      final (container, notifier) = await loaded();
+
+      final paused = running.pause(t0.add(const Duration(minutes: 5)));
+      repo.saved = [paused];
+      await notifier.reload();
+
+      expect(looms(container), [paused]);
+    });
+
+    test('reload never shows loading', () async {
+      final (container, notifier) = await loaded();
+      final seen = <AsyncValue<List<Loom>>>[];
+      container.listen(loomsProvider, (_, next) => seen.add(next));
+
+      repo.saved = [Loom(id: 'a', name: 'New', createdAt: t0)];
+      await notifier.reload();
+
+      expect(seen, isNotEmpty);
+      expect(seen.any((state) => state.isLoading), isFalse);
+    });
+
+    test('reload waits for queued saves', () async {
+      final gated = _OrderedGateRepository(
+        initial: [Loom(id: 'a', name: 'Deep work', createdAt: t0)],
+      );
+      repo = gated;
+      final (container, notifier) = await loaded();
+      gated.calls.clear();
+      // Outside the app, the loom is paused right after the app's save lands.
+      final pausedAt = t0.add(const Duration(minutes: 5));
+      gated.onSaveDone = () =>
+          gated.saved = [gated.saved.single.pause(pausedAt)];
+
+      final started = notifier.start('a');
+      await Future<void>.delayed(Duration.zero);
+      final reloaded = notifier.reload();
+      await Future<void>.delayed(Duration.zero);
+      expect(gated.calls, ['save']);
+
+      gated.gate.complete();
+      await started;
+      await reloaded;
+
+      expect(gated.calls, ['save', 'load']);
+      expect(looms(container).single.isRunning, isFalse);
+      expect(looms(container).single.accumulated, const Duration(minutes: 5));
+      expect(looms(container), gated.saved);
+      expect(gated.saved.single.isRunning, isFalse);
+    });
+
+    test('an action during a reload is not overwritten by it', () async {
+      final gated = _OrderedGateRepository(
+        initial: [Loom(id: 'a', name: 'Deep work', createdAt: t0)],
+        gateSaves: false,
+      );
+      repo = gated;
+      final (container, notifier) = await loaded();
+
+      final loadGate = Completer<void>();
+      gated.loadGate = loadGate;
+      final reloaded = notifier.reload();
+      await Future<void>.delayed(Duration.zero);
+
+      // The in-app action is requested while the reload's load is pending;
+      // it waits for the reload, then applies to the reloaded list.
+      final renamed = notifier.rename('a', 'Renamed');
+      loadGate.complete();
+      await reloaded;
+      await renamed;
+
+      expect(looms(container).single.name, 'Renamed');
+      expect(gated.saved.single.name, 'Renamed');
+    });
+
+    test('an action waits for a reload, so a Lock Screen pause survives',
+        () async {
+      final a = Loom(id: 'a', name: 'A', createdAt: t0).start(t0);
+      final gated = _OrderedGateRepository(initial: [a], gateSaves: false);
+      repo = gated;
+      final (container, notifier) = await loaded();
+
+      // Outside the app, A is paused; the reload is still loading.
+      final pausedA = a.pause(t0.add(const Duration(minutes: 5)));
+      gated.saved = [pausedA];
+      final loadGate = Completer<void>();
+      gated.loadGate = loadGate;
+      final reloaded = notifier.reload();
+      await Future<void>.delayed(Duration.zero);
+
+      // The user taps an action before the reload finishes.
+      final added = notifier.add('B');
+      await Future<void>.delayed(Duration.zero);
+      loadGate.complete();
+      await reloaded;
+      await added;
+
+      expect(looms(container).map((l) => l.name), ['A', 'B']);
+      expect(looms(container).first, pausedA);
+      expect(gated.saved.first, pausedA);
+      expect(gated.saved.length, 2);
+    });
+
+    test('reload keeps state when load fails', () async {
+      final stored = [Loom(id: 'a', name: 'Deep work', createdAt: t0)];
+      repo = InMemoryLoomRepository(initial: stored);
+      final (container, notifier) = await loaded();
+
+      repo.failNextLoadWith = Exception('boom');
+      await notifier.reload();
+
+      expect(looms(container), stored);
+      expect(container.read(loomsProvider).hasError, isFalse);
+      expect(container.read(storageNoticeProvider), isNull);
+    });
+  });
+}
+
+/// Holds every save until [gate] completes (unless [gateSaves] is false),
+/// holds one load on [loadGate] after reading, and records the order of calls.
+class _OrderedGateRepository extends InMemoryLoomRepository {
+  _OrderedGateRepository({super.initial, bool gateSaves = true}) {
+    if (!gateSaves) gate.complete();
+  }
+
+  final gate = Completer<void>();
+  final calls = <String>[];
+
+  /// If set, the next load reads storage, then waits for this before returning.
+  Completer<void>? loadGate;
+
+  /// Runs after each save has been stored.
+  void Function()? onSaveDone;
+
+  @override
+  Future<LoadResult> load() async {
+    calls.add('load');
+    final result = await super.load();
+    final held = loadGate;
+    loadGate = null;
+    if (held != null) await held.future;
+    return result;
+  }
+
+  @override
+  Future<void> save(List<Loom> looms) async {
+    calls.add('save');
+    await gate.future;
+    await super.save(looms);
+    onSaveDone?.call();
+  }
 }
 
 /// Holds its first save until [gate] completes, and records the order in

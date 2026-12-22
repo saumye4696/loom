@@ -24,6 +24,14 @@ class LoomsNotifier extends AsyncNotifier<List<Loom>> {
   /// and overwrite, a newer one.
   Future<void> _saveQueue = Future<void>.value();
 
+  /// Counts [_commit] calls, so [reload] can tell an in-app action landed
+  /// while it was waiting.
+  int _commitCount = 0;
+
+  /// The reload in flight, if any. Actions wait for it, so they apply to the
+  /// freshly loaded list instead of saving a stale one over it.
+  Future<void>? _reloading;
+
   @override
   Future<List<Loom>> build() async {
     final result = await ref.watch(loomRepositoryProvider).load();
@@ -45,7 +53,7 @@ class LoomsNotifier extends AsyncNotifier<List<Loom>> {
       name: validName,
       createdAt: _now(),
     );
-    return _commit([..._current, loom]);
+    return _afterReload(() => _commit([..._current, loom]));
   }
 
   Future<void> start(String id) => _update(id, (loom) => loom.start(_now()));
@@ -60,13 +68,58 @@ class LoomsNotifier extends AsyncNotifier<List<Loom>> {
     return _update(id, (loom) => loom.rename(validName));
   }
 
-  Future<void> delete(String id) {
+  Future<void> delete(String id) => _afterReload(() {
     final looms = _current;
     if (!looms.any((loom) => loom.id == id)) return Future<void>.value();
     return _commit([
       for (final loom in looms)
         if (loom.id != id) loom,
     ]);
+  });
+
+  /// Re-reads the looms from storage, for changes made outside the app (such
+  /// as a pause from the Lock Screen).
+  ///
+  /// Waits for queued saves first, so an older save can't overwrite the
+  /// change after this reload. Never shows a loading state; if the load
+  /// fails, the current state stays and no notice is shown. Does nothing
+  /// before the first load has completed.
+  Future<void> reload() {
+    final previous = _reloading;
+    final run = previous == null ? _reload() : previous.then((_) => _reload());
+    late final Future<void> tracked;
+    tracked = run.whenComplete(() {
+      if (identical(_reloading, tracked)) _reloading = null;
+    });
+    _reloading = tracked;
+    return tracked;
+  }
+
+  /// Runs [action] now, or once the reload in flight has finished.
+  Future<void> _afterReload(Future<void> Function() action) {
+    final reloading = _reloading;
+    if (reloading == null) return action();
+    return reloading.then((_) => action());
+  }
+
+  Future<void> _reload() async {
+    if (state.value == null) return;
+    final repository = ref.read(loomRepositoryProvider);
+    while (true) {
+      final generation = _commitCount;
+      try {
+        await _saveQueue;
+        final result = await repository.load();
+        if (!ref.mounted) return;
+        // An in-app action landed meanwhile: this list is stale and the
+        // action's own save is already queued. Wait for it and load again.
+        if (generation != _commitCount) continue;
+        state = AsyncData(result.looms);
+      } catch (_) {
+        // Keep what is on screen.
+      }
+      return;
+    }
   }
 
   /// The loaded list. Throws [StateError] before the first load completes.
@@ -87,19 +140,21 @@ class LoomsNotifier extends AsyncNotifier<List<Loom>> {
   }
 
   /// Applies [change] to the loom with [id]. Unknown ids are ignored.
-  Future<void> _update(String id, Loom Function(Loom loom) change) {
-    final looms = _current;
-    final index = looms.indexWhere((loom) => loom.id == id);
-    if (index == -1) return Future<void>.value();
-    final updated = [...looms];
-    updated[index] = change(looms[index]);
-    return _commit(updated);
-  }
+  Future<void> _update(String id, Loom Function(Loom loom) change) =>
+      _afterReload(() {
+        final looms = _current;
+        final index = looms.indexWhere((loom) => loom.id == id);
+        if (index == -1) return Future<void>.value();
+        final updated = [...looms];
+        updated[index] = change(looms[index]);
+        return _commit(updated);
+      });
 
   /// Shows [looms] immediately, then queues a save of them.
   ///
   /// The returned future completes when that save has finished (or failed).
   Future<void> _commit(List<Loom> looms) {
+    _commitCount++;
     state = AsyncData(looms);
     // Read dependencies now: the save may run after this notifier's ref has
     // been disposed, and a disposed ref must not be used.

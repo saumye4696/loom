@@ -1,0 +1,317 @@
+[
+  {
+    "name": "pause_running",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "a",
+    "before": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 300000,
+          "startedAt": "2026-12-20T09:00:00.000Z"
+        }
+      ]
+    },
+    "after": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 3900000,
+          "startedAt": null
+        }
+      ]
+    },
+    "dart": true
+  },
+  {
+    "name": "pause_running_micro",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "a",
+    "before": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 0,
+          "startedAt": "2026-12-20T09:59:58.123456Z"
+        }
+      ]
+    },
+    "after": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 1876,
+          "startedAt": null
+        }
+      ]
+    },
+    "dart": true
+  },
+  {
+    "name": "already_paused",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "a",
+    "before": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 5000,
+          "startedAt": null
+        }
+      ]
+    },
+    "after": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 5000,
+          "startedAt": null
+        }
+      ]
+    },
+    "dart": true
+  },
+  {
+    "name": "clock_behind_start",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "a",
+    "before": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 7000,
+          "startedAt": "2026-12-20T10:05:00.000Z"
+        }
+      ]
+    },
+    "after": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 7000,
+          "startedAt": null
+        }
+      ]
+    },
+    "dart": true
+  },
+  {
+    "name": "other_loom_untouched",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "a",
+    "before": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 0,
+          "startedAt": "2026-12-20T09:00:00.000Z"
+        },
+        {
+          "id": "b",
+          "name": "Loom b",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 1000,
+          "startedAt": "2026-12-20T09:30:00.123456Z"
+        }
+      ]
+    },
+    "after": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 3600000,
+          "startedAt": null
+        },
+        {
+          "id": "b",
+          "name": "Loom b",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 1000,
+          "startedAt": "2026-12-20T09:30:00.123456Z"
+        }
+      ]
+    },
+    "dart": true
+  },
+  {
+    "name": "unknown_fields_kept",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "a",
+    "before": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 0,
+          "startedAt": "2026-12-20T09:00:00.000Z",
+          "colour": "red"
+        }
+      ],
+      "future": 1
+    },
+    "after": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 3600000,
+          "startedAt": null,
+          "colour": "red"
+        }
+      ],
+      "future": 1
+    },
+    "dart": false
+  },
+  {
+    "name": "unknown_loom",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "zzz",
+    "before": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 0,
+          "startedAt": "2026-12-20T09:00:00.000Z"
+        }
+      ]
+    },
+    "after": null,
+    "dart": true
+  },
+  {
+    "name": "wrong_version",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "a",
+    "before": {
+      "version": 2,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 0,
+          "startedAt": "2026-12-20T09:00:00.000Z"
+        }
+      ]
+    },
+    "after": null,
+    "dart": true
+  },
+  {
+    "name": "pause_running_no_fraction",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "a",
+    "before": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 0,
+          "startedAt": "2026-12-20T09:59:00Z"
+        }
+      ]
+    },
+    "after": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 60000,
+          "startedAt": null
+        }
+      ]
+    },
+    "dart": true
+  },
+  {
+    "name": "pause_running_millis",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "a",
+    "before": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 0,
+          "startedAt": "2026-12-20T09:59:58.123Z"
+        }
+      ]
+    },
+    "after": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 1877,
+          "startedAt": null
+        }
+      ]
+    },
+    "dart": true
+  },
+  {
+    "name": "corrupt_started_at",
+    "now": "2026-12-20T10:00:00.000Z",
+    "loomId": "a",
+    "before": {
+      "version": 1,
+      "looms": [
+        {
+          "id": "a",
+          "name": "Loom a",
+          "createdAt": "2026-12-20T08:00:00.000Z",
+          "accumulatedMs": 0,
+          "startedAt": "not a date"
+        }
+      ]
+    },
+    "after": null,
+    "dart": false
+  }
+]
